@@ -1,24 +1,65 @@
 # StudySort
 
-A beginner-friendly Python tool that scans a folder and sorts student files by type.
+StudySort is a Python prototype that scans a folder and sorts student files by type.
 
-## Current features
+## Features
 
-- Scans files in a selected folder
-- Categorizes common file types
-- Previews proposed destinations
-- Asks before moving files
+- Categorizes files as PDFs, Documents, Images, Videos, Audio, or Others
+- Previews destination paths before organizing
+- Requires you to type `yes` before moving files
+- Skips files when a same-named destination already exists
 - Records successful moves in a JSON activity log
-- Includes an undo command
+- Offers an undo command that previews restorations and asks for confirmation
 
 ## Requirements
 
 - Python 3
-- No extra packages needed yet
+- `pytest` to run the tests
+
+## Set up
+
+From the project folder, create a virtual environment:
+
+```powershell
+python -m venv .venv
+```
+
+If Windows cannot find `python`, use the full path to your Python interpreter instead.
+
+Install pytest into the virtual environment:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install pytest
+```
 
 ## Run
 
-From the project folder, run:
+Scan the sample folder:
 
 ```powershell
-python -m campusflow.scanner
+.\.venv\Scripts\python.exe -m campusflow.scanner
+```
+
+Preview and organize the sample folder:
+
+```powershell
+.\.venv\Scripts\python.exe -m campusflow.organizer
+```
+
+Undo moves recorded in the activity log:
+
+```powershell
+.\.venv\Scripts\python.exe -m campusflow.undo
+```
+
+The organizer moves files only after you type `yes` at its confirmation prompt.
+
+## Run tests
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest
+```
+
+## Limitations
+
+This is an early prototype. The sample folder path is currently set directly in the scripts, and scanning covers files directly inside that folder. Test with copies of files before using the organizer on important materials.
