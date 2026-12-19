@@ -16,7 +16,10 @@ def organize_folder(folder_path):
     print("Preview:")
     for file_path, category in files:
         destination = folder / category / file_path.name
-        print(f"{file_path.name} -> {destination}")
+        if destination.exists():
+            print(f"{file_path.name} -> skipped; destination already exists: {destination}")
+        else:
+            print(f"{file_path.name} -> {destination}")
 
     answer = input("Move these files? Type yes to confirm: ").strip().lower()
     if answer != "yes":
