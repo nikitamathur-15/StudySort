@@ -1,12 +1,28 @@
+import argparse
 import json
 import shutil
 from pathlib import Path
 
-LOG_NAME = "campusflow_log.json"
+from campusflow.scanner import LOG_NAME
+
+
+def _is_within(path, folder):
+    try:
+        path.resolve().relative_to(folder.resolve())
+        return path.resolve() != folder.resolve()
+    except (OSError, ValueError):
+        return False
+
+
+def _write_log(log_path, entries):
+    temporary_path = log_path.with_name(log_path.name + ".tmp")
+    temporary_path.write_text(json.dumps(entries, indent=2), encoding="utf-8")
+    temporary_path.replace(log_path)
 
 
 def undo_last_run(folder_path):
-    folder = Path(folder_path)
+    """Restore logged moves inside the selected folder after confirmation."""
+    folder = Path(folder_path).expanduser().resolve()
     log_path = folder / LOG_NAME
 
     if not log_path.exists():
@@ -15,7 +31,14 @@ def undo_last_run(folder_path):
 
     try:
         log = json.loads(log_path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as error:
+        if not isinstance(log, list) or any(
+            not isinstance(item, dict)
+            or not isinstance(item.get("source"), str)
+            or not isinstance(item.get("destination"), str)
+            for item in log
+        ):
+            raise ValueError("Activity log has an unexpected format.")
+    except (OSError, json.JSONDecodeError, ValueError) as error:
         print(f"Could not read the activity log: {error}")
         return
 
@@ -23,7 +46,7 @@ def undo_last_run(folder_path):
         print("The activity log is empty.")
         return
 
-    print("Undo preview:")
+    print(f"Undo preview for: {folder}")
     for item in reversed(log):
         print(f"{item['destination']} -> {item['source']}")
 
@@ -31,25 +54,54 @@ def undo_last_run(folder_path):
         print("Cancelled. No files were moved.")
         return
 
-    for item in reversed(log):
+    restored = 0
+    for index in range(len(log) - 1, -1, -1):
+        item = log[index]
         source = Path(item["source"])
         destination = Path(item["destination"])
 
-        if source.exists():
-            print(f"Skipped (original path exists): {source}")
+        if not _is_within(source, folder) or not _is_within(destination, folder):
+            print("Skipped a log entry whose paths are outside the selected folder.")
             continue
-        if not destination.exists():
+        if source.exists():
+            print(f"Skipped (original path already exists): {source}")
+            continue
+        if not destination.is_file():
             print(f"Skipped (organized file is missing): {destination}")
             continue
 
         try:
             source.parent.mkdir(parents=True, exist_ok=True)
             shutil.move(str(destination), str(source))
-            print(f"Restored: {source}")
         except OSError as error:
             print(f"Could not restore {source}: {error}")
-        if __name__ == "__main__":
-            test_folder = Path(
-                r"C:\Users\Nikita Mathur\OneDrive\Desktop\Campus flow\test_files"
-        )
-            undo_last_run(test_folder)
+            continue
+
+        log.pop(index)
+        try:
+            _write_log(log_path, log)
+        except OSError as error:
+            print(
+                f"Restored {source}, but could not update the activity log: {error}"
+            )
+            return
+
+        restored += 1
+        print(f"Restored: {source}")
+
+    print(f"Undo complete. {restored} file(s) restored.")
+
+
+def main():
+    default_folder = Path(__file__).resolve().parent.parent / "test_files"
+    parser = argparse.ArgumentParser(description="Undo logged file moves.")
+    parser.add_argument(
+        "folder", nargs="?", type=Path, default=default_folder,
+        help="folder to restore (defaults to the project's test_files folder)",
+    )
+    args = parser.parse_args()
+    undo_last_run(args.folder)
+
+
+if __name__ == "__main__":
+    main()

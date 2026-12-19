@@ -53,6 +53,13 @@ Undo moves recorded in the activity log:
 ```
 
 The organizer moves files only after you type `yes` at its confirmation prompt.
+All three commands default to the project's `test_files` folder. To use another
+folder, add its path after the module name and put quotes around paths containing
+spaces. For example:
+
+```powershell
+.\.venv\Scripts\python.exe -m campusflow.organizer "C:\Users\YourName\Documents\Course Files"
+```
 
 ## Run tests
 
@@ -62,4 +69,6 @@ The organizer moves files only after you type `yes` at its confirmation prompt.
 
 ## Limitations
 
-This is an early prototype. The sample folder path is currently set directly in the scripts, and scanning covers files directly inside that folder. Test with copies of files before using the organizer on important materials.
+This is an early prototype. Scanning covers files directly inside the selected
+folder and does not scan subfolders. Test with copies of files before using the
+organizer on important materials.
