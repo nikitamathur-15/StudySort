@@ -26,42 +26,46 @@ def _write_log(log_path, entries):
     temporary_path.replace(log_path)
 
 
-def organize_folder(folder_path):
+def organize_folder(folder_path, confirm=None, report=print):
     """Preview file moves and perform them only after explicit confirmation."""
+    if confirm is None:
+        confirm = lambda prompt: input(prompt)
     folder = Path(folder_path).expanduser().resolve()
     try:
         files = scan_folder(folder)
     except OSError as error:
-        print(f"Could not scan folder: {error}")
+        report(f"Could not scan folder: {error}")
         return
 
     if not files:
-        print("No files to organize.")
+        report("No files to organize.")
         return
 
-    print(f"Preview for: {folder}")
+    report(f"Preview for: {folder}")
     planned = []
     for file_path, category in files:
         destination = folder / category / file_path.name
         if destination.exists():
-            print(f"{file_path.name} -> skipped; destination already exists: {destination}")
+            report(f"{file_path.name} -> skipped; destination already exists: {destination}")
         else:
-            print(f"{file_path.name} -> {destination}")
+            report(f"{file_path.name} -> {destination}")
             planned.append((file_path, destination))
 
     if not planned:
-        print("Nothing can be moved: all destination names already exist.")
+        report("Nothing can be moved: all destination names already exist.")
         return
 
-    if input("Move these files? Type yes to confirm: ").strip().lower() != "yes":
-        print("Cancelled. No files were moved.")
+    answer = confirm("Move these files? Type yes to confirm:")
+    approved = answer if isinstance(answer, bool) else str(answer).strip().lower() == "yes"
+    if not approved:
+        report("Cancelled. No files were moved.")
         return
 
     log_path = folder / LOG_NAME
     try:
         log = _read_log(log_path)
     except (OSError, json.JSONDecodeError, ValueError) as error:
-        print(f"Could not read the activity log; no files were moved: {error}")
+        report(f"Could not read the activity log; no files were moved: {error}")
         return
 
     moved_count = 0
@@ -69,14 +73,14 @@ def organize_folder(folder_path):
         # Recheck immediately before moving in case the destination appeared
         # after the preview.
         if destination.exists():
-            print(f"Skipped (destination appeared): {destination}")
+            report(f"Skipped (destination appeared): {destination}")
             continue
 
         try:
             destination.parent.mkdir(exist_ok=True)
             shutil.move(str(source), str(destination))
         except OSError as error:
-            print(f"Could not move {source.name}: {error}")
+            report(f"Could not move {source.name}: {error}")
             continue
 
         entry = {"source": str(source), "destination": str(destination)}
@@ -86,9 +90,9 @@ def organize_folder(folder_path):
             # Try to put the file back if its move could not be recorded.
             try:
                 shutil.move(str(destination), str(source))
-                print(f"Move was not logged; restored: {source}")
+                report(f"Move was not logged; restored: {source}")
             except OSError as restore_error:
-                print(
+                report(
                     f"Could not save the log ({error}) or restore {source} "
                     f"({restore_error}). The file is at: {destination}"
                 )
@@ -96,9 +100,9 @@ def organize_folder(folder_path):
 
         log.append(entry)
         moved_count += 1
-        print(f"Moved: {source.name} -> {destination}")
+        report(f"Moved: {source.name} -> {destination}")
 
-    print(f"Organization complete. {moved_count} file(s) moved.")
+    report(f"Organization complete. {moved_count} file(s) moved.")
 
 
 def main():

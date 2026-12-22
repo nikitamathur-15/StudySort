@@ -10,6 +10,7 @@ StudySort is a Python prototype that scans a folder and sorts student files by t
 - Skips files when a same-named destination already exists
 - Records successful moves in a JSON activity log
 - Offers an undo command that previews restorations and asks for confirmation
+- Includes a desktop window to choose a folder, preview moves, organize, and undo
 
 ## Requirements
 
@@ -33,6 +34,18 @@ Install pytest into the virtual environment:
 ```
 
 ## Run
+
+Open the desktop app:
+
+```powershell
+.\.venv\Scripts\python.exe -m campusflow.app
+```
+
+Choose a folder, review the preview, then use **Organize**. StudySort asks you
+to confirm before moving files. **Undo Moves** restores moves recorded in that
+folder's activity log, with a confirmation prompt.
+
+The command-line options are also available:
 
 Scan the sample folder:
 

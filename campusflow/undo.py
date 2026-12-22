@@ -20,13 +20,15 @@ def _write_log(log_path, entries):
     temporary_path.replace(log_path)
 
 
-def undo_last_run(folder_path):
+def undo_last_run(folder_path, confirm=None, report=print):
     """Restore logged moves inside the selected folder after confirmation."""
+    if confirm is None:
+        confirm = lambda prompt: input(prompt)
     folder = Path(folder_path).expanduser().resolve()
     log_path = folder / LOG_NAME
 
     if not log_path.exists():
-        print("No activity log found.")
+        report("No activity log found.")
         return
 
     try:
@@ -39,19 +41,21 @@ def undo_last_run(folder_path):
         ):
             raise ValueError("Activity log has an unexpected format.")
     except (OSError, json.JSONDecodeError, ValueError) as error:
-        print(f"Could not read the activity log: {error}")
+        report(f"Could not read the activity log: {error}")
         return
 
     if not log:
-        print("The activity log is empty.")
+        report("The activity log is empty.")
         return
 
-    print(f"Undo preview for: {folder}")
+    report(f"Undo preview for: {folder}")
     for item in reversed(log):
-        print(f"{item['destination']} -> {item['source']}")
+        report(f"{item['destination']} -> {item['source']}")
 
-    if input("Undo these moves? Type yes to confirm: ").strip().lower() != "yes":
-        print("Cancelled. No files were moved.")
+    answer = confirm("Undo these moves? Type yes to confirm:")
+    approved = answer if isinstance(answer, bool) else str(answer).strip().lower() == "yes"
+    if not approved:
+        report("Cancelled. No files were moved.")
         return
 
     restored = 0
@@ -61,35 +65,35 @@ def undo_last_run(folder_path):
         destination = Path(item["destination"])
 
         if not _is_within(source, folder) or not _is_within(destination, folder):
-            print("Skipped a log entry whose paths are outside the selected folder.")
+            report("Skipped a log entry whose paths are outside the selected folder.")
             continue
         if source.exists():
-            print(f"Skipped (original path already exists): {source}")
+            report(f"Skipped (original path already exists): {source}")
             continue
         if not destination.is_file():
-            print(f"Skipped (organized file is missing): {destination}")
+            report(f"Skipped (organized file is missing): {destination}")
             continue
 
         try:
             source.parent.mkdir(parents=True, exist_ok=True)
             shutil.move(str(destination), str(source))
         except OSError as error:
-            print(f"Could not restore {source}: {error}")
+            report(f"Could not restore {source}: {error}")
             continue
 
         log.pop(index)
         try:
             _write_log(log_path, log)
         except OSError as error:
-            print(
+            report(
                 f"Restored {source}, but could not update the activity log: {error}"
             )
             return
 
         restored += 1
-        print(f"Restored: {source}")
+        report(f"Restored: {source}")
 
-    print(f"Undo complete. {restored} file(s) restored.")
+    report(f"Undo complete. {restored} file(s) restored.")
 
 
 def main():
